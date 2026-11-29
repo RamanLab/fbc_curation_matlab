@@ -1,0 +1,45 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite the paper below."
+title: "FROG (MATLAB)"
+type: software
+abstract: "Generate a standard FROG report for a genome-scale metabolic model from MATLAB and the COBRA Toolbox, so that others can check the model reproduces."
+authors:
+  - given-names: "Karthik"
+    family-names: "Raman"
+  - given-names: "Miroslav"
+    family-names: "Kratochvíl"
+  - given-names: "Brett G."
+    family-names: "Olivier"
+  - given-names: "Matthias"
+    family-names: "König"
+  - given-names: "Pratyay"
+    family-names: "Sengupta"
+  - given-names: "Andreas"
+    family-names: "Dräger"
+  - given-names: "Rahuman S"
+    family-names: "Malik-Sheriff"
+repository-code: "https://github.com/RamanLab/fbc_curation_matlab"
+url: "https://ramanlab.github.io/software/fbc-curation-matlab/"
+license: LGPL-3.0
+preferred-citation:
+  type: article
+  title: "FROG Analysis Ensures the Reproducibility of Genome Scale Metabolic Models"
+  authors:
+    - given-names: "Karthik"
+      family-names: "Raman"
+    - given-names: "Miroslav"
+      family-names: "Kratochvíl"
+    - given-names: "Brett G."
+      family-names: "Olivier"
+    - given-names: "Matthias"
+      family-names: "König"
+    - given-names: "Pratyay"
+      family-names: "Sengupta"
+    - given-names: "Andreas"
+      family-names: "Dräger"
+    - given-names: "Rahuman S"
+      family-names: "Malik-Sheriff"
+  journal: "bioRxiv"
+  year: 2024
+  doi: "10.1101/2024.09.24.614797"
+
