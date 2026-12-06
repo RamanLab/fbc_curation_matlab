@@ -162,12 +162,16 @@ fclose(fid);
 fname_fva = sprintf('%s/%s', dir_name, '02_fva.tsv');
 fid = fopen(fname_fva,'w');
 optPercentage = 100;
-[minFlux, maxFlux] = fluxVariability(model, optPercentage);
 
 fprintf(fid, 'model\tobjective\treaction\tflux\tstatus\tminimum\tmaximum\tfraction_optimum\n');
 nRxns = numel(model.rxns);
-for k = 1:nRxns
-    fprintf(fid, '%s\t%s\t%s\t%f\t%s\t%f\t%f\t%f\n', model_filename, objective_name, sbmlReactionids{k}, sol.x(k), 'optimal', minFlux(k), maxFlux(k), optPercentage/100);
+%FROG spec: no FVA entries for an objective whose FBA problem is infeasible
+%(fluxVariability raises an error for such a model, and sol.x is empty)
+if sol.stat == 1
+    [minFlux, maxFlux] = fluxVariability(model, optPercentage);
+    for k = 1:nRxns
+        fprintf(fid, '%s\t%s\t%s\t%f\t%s\t%f\t%f\t%f\n', model_filename, objective_name, sbmlReactionids{k}, sol.x(k), 'optimal', minFlux(k), maxFlux(k), optPercentage/100);
+    end
 end
 fprintf('[02] Wrote FVA results (optPercentage = %d) to %s.\n', optPercentage, fname_fva);
 fclose(fid);
