@@ -40,10 +40,13 @@ end
 t = tic; fprintf('Loading model from %s... ', fileName);
 
 %Getting file name from the path
-exact_file_name = split(fileName, '\');
+%FROG spec: the `model` column and `model_filename` are the base name of the
+%model file. fileparts handles '/' and '\' and paths containing dots.
+[~, model_name, model_ext] = fileparts(char(fileName));
+model_filename = [model_name model_ext];
 
 %load the file
-if (extractAfter(fileName,".") == 'xml')
+if strcmp(model_ext, '.xml')
         model = readCbModel(fileName);
         modelSBML = TranslateSBML(fileName,0,0,[1 1]);
         %sbmlReactions = modelSBML.reaction;
@@ -55,7 +58,7 @@ if (extractAfter(fileName,".") == 'xml')
             %objective_name = modelSBML.fbc_activeObjective;
             objective_name = 'obj';
         end
-elseif (extractAfter(fileName,".") == 'mat')
+elseif strcmp(model_ext, '.mat')
         updated_filename = replace(fileName, "'", '');
         data = load(updated_filename);
         varname = fieldnames(data);
@@ -116,7 +119,7 @@ fprintf(fid, '      "name":\t"%s",\n', solverName);
 fprintf(fid, '      "url":\t"Null"\n');
 fprintf(fid, '    }\n');
 fprintf(fid, '  },\n');
-fprintf(fid, '  "model_filename":\t"%s",\n', model.description);
+fprintf(fid, '  "model_filename":\t"%s",\n', model_filename);
 fprintf(fid, '  "frog_date":\t"%s",\n', date);
 fprintf(fid, '  "frog_version":\t"%s",\n', '1.0');
 fprintf(fid, '  "frog_curators":\t"%s",\n', curator_name);
@@ -151,7 +154,7 @@ if (nnz(model.c) == 0)
     error('Model does not have an objective reaction.');
 end
 
-fprintf(fid, '%s\t%s\t%s\t%f\n', exact_file_name{end}, objective_name, status, sol.f);
+fprintf(fid, '%s\t%s\t%s\t%f\n', model_filename, objective_name, status, sol.f);
 fprintf('[01] Wrote FBA objective results to %s.\n', fname_obj);
 fclose(fid);
 
@@ -164,7 +167,7 @@ optPercentage = 100;
 fprintf(fid, 'model\tobjective\treaction\tflux\tstatus\tminimum\tmaximum\tfraction_optimum\n');
 nRxns = numel(model.rxns);
 for k = 1:nRxns
-    fprintf(fid, '%s\t%s\t%s\t%f\t%s\t%f\t%f\t%f\n', exact_file_name{end}, objective_name, sbmlReactionids{k}, sol.x(k), 'optimal', minFlux(k), maxFlux(k), optPercentage/100);
+    fprintf(fid, '%s\t%s\t%s\t%f\t%s\t%f\t%f\t%f\n', model_filename, objective_name, sbmlReactionids{k}, sol.x(k), 'optimal', minFlux(k), maxFlux(k), optPercentage/100);
 end
 fprintf('[02] Wrote FVA results (optPercentage = %d) to %s.\n', optPercentage, fname_fva);
 fclose(fid);
@@ -178,9 +181,9 @@ nGenes = numel(model.genes);
 fprintf(fid, 'model\tobjective\tgene\tstatus\tvalue\n');
 for k = 1:nGenes
     if (~isnan(grRateKO(k)))
-        fprintf(fid, '%s\t%s\t%s\t%s\t%f\n', exact_file_name{end}, objective_name, sbmlGeneids{k}, 'optimal', grRateKO(k));
+        fprintf(fid, '%s\t%s\t%s\t%s\t%f\n', model_filename, objective_name, sbmlGeneids{k}, 'optimal', grRateKO(k));
     else
-        fprintf(fid, '%s\t%s\t%s\t%s\t%f\n', exact_file_name{end}, objective_name, sbmlGeneids{k}, 'infeasible', grRateKO(k));
+        fprintf(fid, '%s\t%s\t%s\t%s\t%f\n', model_filename, objective_name, sbmlGeneids{k}, 'infeasible', grRateKO(k));
     end
 end
 fprintf('[03] Wrote gene deletion results to %s.\n', fname_genedel);
@@ -194,9 +197,9 @@ fid = fopen(fname_rxndel,'w');
 fprintf(fid, 'model\tobjective\treaction\tstatus\tvalue\n');
 for k = 1:nRxns
     if (~isnan(grRateKO(k)))
-        fprintf(fid, '%s\t%s\t%s\t%s\t%f\n', exact_file_name{end}, objective_name, sbmlReactionids{k}, 'optimal', grRateKO(k));
+        fprintf(fid, '%s\t%s\t%s\t%s\t%f\n', model_filename, objective_name, sbmlReactionids{k}, 'optimal', grRateKO(k));
     else
-        fprintf(fid, '%s\t%s\t%s\t%s\t%f\n', exact_file_name{end}, objective_name, sbmlReactionids{k}, 'infeasible', grRateKO(k));
+        fprintf(fid, '%s\t%s\t%s\t%s\t%f\n', model_filename, objective_name, sbmlReactionids{k}, 'infeasible', grRateKO(k));
     end
 end
 fclose(fid);
