@@ -136,17 +136,11 @@ fid = fopen(fname_obj,'w');
 sol = optimizeCbModel(model);
 
 % Finding the status of the solution
-switch sol.stat
-    case 0
-        status = 'infeasible problem';
-    case 1
-        status = 'optimal';
-    case 2
-        status = 'unbounded solution';
-    case 3
-        status = 'almost optimal solution';
-    case -1
-        status = 'some other problem';
+% FROG spec: the status must be exactly 'optimal' or 'infeasible'
+if sol.stat == 1
+    status = 'optimal';
+else
+    status = 'infeasible';
 end
 
 fprintf(fid, 'model\tobjective\tstatus\tvalue\n');
@@ -154,7 +148,12 @@ if (nnz(model.c) == 0)
     error('Model does not have an objective reaction.');
 end
 
-fprintf(fid, '%s\t%s\t%s\t%f\n', model_filename, objective_name, status, sol.f);
+% FROG spec: a missing value (here NaN) is an empty field
+if sol.stat == 1
+    fprintf(fid, '%s\t%s\t%s\t%f\n', model_filename, objective_name, status, sol.f);
+else
+    fprintf(fid, '%s\t%s\t%s\t\n', model_filename, objective_name, status);
+end
 fprintf('[01] Wrote FBA objective results to %s.\n', fname_obj);
 fclose(fid);
 
@@ -187,7 +186,8 @@ for k = 1:nGenes
     if (~isnan(grRateKO(k)))
         fprintf(fid, '%s\t%s\t%s\t%s\t%f\n', model_filename, objective_name, sbmlGeneids{k}, 'optimal', grRateKO(k));
     else
-        fprintf(fid, '%s\t%s\t%s\t%s\t%f\n', model_filename, objective_name, sbmlGeneids{k}, 'infeasible', grRateKO(k));
+        % FROG spec: missing value (NaN) is an empty field
+        fprintf(fid, '%s\t%s\t%s\t%s\t\n', model_filename, objective_name, sbmlGeneids{k}, 'infeasible');
     end
 end
 fprintf('[03] Wrote gene deletion results to %s.\n', fname_genedel);
@@ -203,7 +203,8 @@ for k = 1:nRxns
     if (~isnan(grRateKO(k)))
         fprintf(fid, '%s\t%s\t%s\t%s\t%f\n', model_filename, objective_name, sbmlReactionids{k}, 'optimal', grRateKO(k));
     else
-        fprintf(fid, '%s\t%s\t%s\t%s\t%f\n', model_filename, objective_name, sbmlReactionids{k}, 'infeasible', grRateKO(k));
+        % FROG spec: missing value (NaN) is an empty field
+        fprintf(fid, '%s\t%s\t%s\t%s\t\n', model_filename, objective_name, sbmlReactionids{k}, 'infeasible');
     end
 end
 fclose(fid);
