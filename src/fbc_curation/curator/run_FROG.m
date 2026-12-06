@@ -145,7 +145,8 @@ fprintf(fid, '    }\n');
 fprintf(fid, '  },\n');
 fprintf(fid, '  "model_filename":\t"%s",\n', model_filename);
 fprintf(fid, '  "frog_date":\t"%s",\n', date);
-fprintf(fid, '  "frog_version":\t"%s",\n', '1.0');
+%FROG spec: 3-number version string of the FROG standard
+fprintf(fid, '  "frog_version":\t"%s",\n', '1.0.0');
 fprintf(fid, '  "model_md5":\t"%s",\n', Model_MD5);
 fprintf(fid, '  "environment":\t"%s, %s"\n', getenv('OS'), system_dependent('getwinsys'));
 fprintf(fid, '}');
