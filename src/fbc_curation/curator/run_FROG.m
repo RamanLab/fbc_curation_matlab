@@ -63,8 +63,13 @@ if strcmp(model_ext, '.xml')
             end
         end
         if ~exist('objective_name','var')
-            %objective_name = modelSBML.fbc_activeObjective;
-            objective_name = 'obj';
+            %FROG identifies the objective by its SBML id. readSBML loads
+            %the first fbc:objective into model.c (not fbc:activeObjective).
+            if isfield(modelSBML, 'fbc_objective') && ~isempty(modelSBML.fbc_objective)
+                objective_name = modelSBML.fbc_objective(1).fbc_id;
+            else
+                objective_name = 'obj';
+            end
         end
 elseif strcmp(model_ext, '.mat')
         updated_filename = replace(fileName, "'", '');
