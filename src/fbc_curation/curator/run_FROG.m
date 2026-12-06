@@ -49,11 +49,19 @@ model_filename = [model_name model_ext];
 if strcmp(model_ext, '.xml')
         model = readCbModel(fileName);
         modelSBML = TranslateSBML(fileName,0,0,[1 1]);
-        %sbmlReactions = modelSBML.reaction;
-        %sbmlReactionids = columnVector({sbmlReactions.id});
-        sbmlReactionids = model.rxns;
-        %sbmlGeneids = columnVector({modelSBML.fbc_geneProduct.fbc_id});
+        %FROG reports use the SBML ids, but readCbModel strips the R_/G_
+        %prefixes. readSBML builds model.rxns and model.genes from the same
+        %TranslateSBML call in SBML order, so the ids map by position.
+        sbmlReactions = modelSBML.reaction;
+        sbmlReactionids = columnVector({sbmlReactions.id});
         sbmlGeneids = model.genes;
+        if isfield(modelSBML, 'fbc_geneProduct') && ~isempty(modelSBML.fbc_geneProduct)
+            if numel(modelSBML.fbc_geneProduct) == numel(model.genes)
+                sbmlGeneids = columnVector({modelSBML.fbc_geneProduct.fbc_id});
+            else
+                warning('Gene products in the SBML file do not match model.genes; reporting COBRA gene ids.');
+            end
+        end
         if ~exist('objective_name','var')
             %objective_name = modelSBML.fbc_activeObjective;
             objective_name = 'obj';
