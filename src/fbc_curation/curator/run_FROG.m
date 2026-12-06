@@ -110,6 +110,16 @@ S = fread(FID, inf, 'uchar=>char');
 fclose(FID);
 Model_MD5 = GetMD5(S, '8bit');
 solverName=solver;
+%FROG spec: software.solver.version is required. getCobraSolverVersion
+%returns '' for solvers whose version it cannot determine (e.g. glpk).
+try
+    solverVersion = getCobraSolverVersion(solver, 0);
+catch
+    solverVersion = '';
+end
+if isempty(solverVersion)
+    solverVersion = 'unknown';
+end
 
 if ~exist('curator_name','var')
     curator_name = '';
@@ -129,6 +139,7 @@ fprintf(fid, '      "url":\t"%s"\n', software_url);
 fprintf(fid, '    },\n');
 fprintf(fid, '    "solver":{\n');
 fprintf(fid, '      "name":\t"%s",\n', solverName);
+fprintf(fid, '      "version":\t"%s",\n', solverVersion);
 fprintf(fid, '      "url":\t"Null"\n');
 fprintf(fid, '    }\n');
 fprintf(fid, '  },\n');
