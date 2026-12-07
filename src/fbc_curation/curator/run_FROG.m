@@ -40,22 +40,38 @@ end
 t = tic; fprintf('Loading model from %s... ', fileName);
 
 %Getting file name from the path
-exact_file_name = split(fileName, '\');
+%FROG spec: the `model` column and `model_filename` are the base name of the
+%model file. fileparts handles '/' and '\' and paths containing dots.
+[~, model_name, model_ext] = fileparts(char(fileName));
+model_filename = [model_name model_ext];
 
 %load the file
-if (extractAfter(fileName,".") == 'xml')
+if strcmp(model_ext, '.xml')
         model = readCbModel(fileName);
         modelSBML = TranslateSBML(fileName,0,0,[1 1]);
-        %sbmlReactions = modelSBML.reaction;
-        %sbmlReactionids = columnVector({sbmlReactions.id});
-        sbmlReactionids = model.rxns;
-        %sbmlGeneids = columnVector({modelSBML.fbc_geneProduct.fbc_id});
+        %FROG reports use the SBML ids, but readCbModel strips the R_/G_
+        %prefixes. readSBML builds model.rxns and model.genes from the same
+        %TranslateSBML call in SBML order, so the ids map by position.
+        sbmlReactions = modelSBML.reaction;
+        sbmlReactionids = columnVector({sbmlReactions.id});
         sbmlGeneids = model.genes;
-        if ~exist('objective_name','var')
-            %objective_name = modelSBML.fbc_activeObjective;
-            objective_name = 'obj';
+        if isfield(modelSBML, 'fbc_geneProduct') && ~isempty(modelSBML.fbc_geneProduct)
+            if numel(modelSBML.fbc_geneProduct) == numel(model.genes)
+                sbmlGeneids = columnVector({modelSBML.fbc_geneProduct.fbc_id});
+            else
+                warning('Gene products in the SBML file do not match model.genes; reporting COBRA gene ids.');
+            end
         end
-elseif (extractAfter(fileName,".") == 'mat')
+        if ~exist('objective_name','var')
+            %FROG identifies the objective by its SBML id. readSBML loads
+            %the first fbc:objective into model.c (not fbc:activeObjective).
+            if isfield(modelSBML, 'fbc_objective') && ~isempty(modelSBML.fbc_objective)
+                objective_name = modelSBML.fbc_objective(1).fbc_id;
+            else
+                objective_name = 'obj';
+            end
+        end
+elseif strcmp(model_ext, '.mat')
         updated_filename = replace(fileName, "'", '');
         data = load(updated_filename);
         varname = fieldnames(data);
@@ -94,6 +110,16 @@ S = fread(FID, inf, 'uchar=>char');
 fclose(FID);
 Model_MD5 = GetMD5(S, '8bit');
 solverName=solver;
+%FROG spec: software.solver.version is required. getCobraSolverVersion
+%returns '' for solvers whose version it cannot determine (e.g. glpk).
+try
+    solverVersion = getCobraSolverVersion(solver, 0);
+catch
+    solverVersion = '';
+end
+if isempty(solverVersion)
+    solverVersion = 'unknown';
+end
 
 if ~exist('curator_name','var')
     curator_name = '';
@@ -113,13 +139,14 @@ fprintf(fid, '      "url":\t"%s"\n', software_url);
 fprintf(fid, '    },\n');
 fprintf(fid, '    "solver":{\n');
 fprintf(fid, '      "name":\t"%s",\n', solverName);
+fprintf(fid, '      "version":\t"%s",\n', solverVersion);
 fprintf(fid, '      "url":\t"Null"\n');
 fprintf(fid, '    }\n');
 fprintf(fid, '  },\n');
-fprintf(fid, '  "model_filename":\t"%s",\n', model.description);
+fprintf(fid, '  "model_filename":\t"%s",\n', model_filename);
 fprintf(fid, '  "frog_date":\t"%s",\n', date);
-fprintf(fid, '  "frog_version":\t"%s",\n', '1.0');
-fprintf(fid, '  "frog_curators":\t"%s",\n', curator_name);
+%FROG spec: 3-number version string of the FROG standard
+fprintf(fid, '  "frog_version":\t"%s",\n', '1.0.0');
 fprintf(fid, '  "model_md5":\t"%s",\n', Model_MD5);
 fprintf(fid, '  "environment":\t"%s, %s"\n', getenv('OS'), system_dependent('getwinsys'));
 fprintf(fid, '}');
@@ -133,17 +160,11 @@ fid = fopen(fname_obj,'w');
 sol = optimizeCbModel(model);
 
 % Finding the status of the solution
-switch sol.stat
-    case 0
-        status = 'infeasible problem';
-    case 1
-        status = 'optimal';
-    case 2
-        status = 'unbounded solution';
-    case 3
-        status = 'almost optimal solution';
-    case -1
-        status = 'some other problem';
+% FROG spec: the status must be exactly 'optimal' or 'infeasible'
+if sol.stat == 1
+    status = 'optimal';
+else
+    status = 'infeasible';
 end
 
 fprintf(fid, 'model\tobjective\tstatus\tvalue\n');
@@ -151,7 +172,12 @@ if (nnz(model.c) == 0)
     error('Model does not have an objective reaction.');
 end
 
-fprintf(fid, '%s\t%s\t%s\t%f\n', exact_file_name{end}, objective_name, status, sol.f);
+% FROG spec: a missing value (here NaN) is an empty field
+if sol.stat == 1
+    fprintf(fid, '%s\t%s\t%s\t%f\n', model_filename, objective_name, status, sol.f);
+else
+    fprintf(fid, '%s\t%s\t%s\t\n', model_filename, objective_name, status);
+end
 fprintf('[01] Wrote FBA objective results to %s.\n', fname_obj);
 fclose(fid);
 
@@ -159,12 +185,16 @@ fclose(fid);
 fname_fva = sprintf('%s/%s', dir_name, '02_fva.tsv');
 fid = fopen(fname_fva,'w');
 optPercentage = 100;
-[minFlux, maxFlux] = fluxVariability(model, optPercentage);
 
 fprintf(fid, 'model\tobjective\treaction\tflux\tstatus\tminimum\tmaximum\tfraction_optimum\n');
 nRxns = numel(model.rxns);
-for k = 1:nRxns
-    fprintf(fid, '%s\t%s\t%s\t%f\t%s\t%f\t%f\t%f\n', exact_file_name{end}, objective_name, sbmlReactionids{k}, sol.x(k), 'optimal', minFlux(k), maxFlux(k), optPercentage/100);
+%FROG spec: no FVA entries for an objective whose FBA problem is infeasible
+%(fluxVariability raises an error for such a model, and sol.x is empty)
+if sol.stat == 1
+    [minFlux, maxFlux] = fluxVariability(model, optPercentage);
+    for k = 1:nRxns
+        fprintf(fid, '%s\t%s\t%s\t%f\t%s\t%f\t%f\t%f\n', model_filename, objective_name, sbmlReactionids{k}, sol.x(k), 'optimal', minFlux(k), maxFlux(k), optPercentage/100);
+    end
 end
 fprintf('[02] Wrote FVA results (optPercentage = %d) to %s.\n', optPercentage, fname_fva);
 fclose(fid);
@@ -178,9 +208,10 @@ nGenes = numel(model.genes);
 fprintf(fid, 'model\tobjective\tgene\tstatus\tvalue\n');
 for k = 1:nGenes
     if (~isnan(grRateKO(k)))
-        fprintf(fid, '%s\t%s\t%s\t%s\t%f\n', exact_file_name{end}, objective_name, sbmlGeneids{k}, 'optimal', grRateKO(k));
+        fprintf(fid, '%s\t%s\t%s\t%s\t%f\n', model_filename, objective_name, sbmlGeneids{k}, 'optimal', grRateKO(k));
     else
-        fprintf(fid, '%s\t%s\t%s\t%s\t%f\n', exact_file_name{end}, objective_name, sbmlGeneids{k}, 'infeasible', grRateKO(k));
+        % FROG spec: missing value (NaN) is an empty field
+        fprintf(fid, '%s\t%s\t%s\t%s\t\n', model_filename, objective_name, sbmlGeneids{k}, 'infeasible');
     end
 end
 fprintf('[03] Wrote gene deletion results to %s.\n', fname_genedel);
@@ -194,9 +225,10 @@ fid = fopen(fname_rxndel,'w');
 fprintf(fid, 'model\tobjective\treaction\tstatus\tvalue\n');
 for k = 1:nRxns
     if (~isnan(grRateKO(k)))
-        fprintf(fid, '%s\t%s\t%s\t%s\t%f\n', exact_file_name{end}, objective_name, sbmlReactionids{k}, 'optimal', grRateKO(k));
+        fprintf(fid, '%s\t%s\t%s\t%s\t%f\n', model_filename, objective_name, sbmlReactionids{k}, 'optimal', grRateKO(k));
     else
-        fprintf(fid, '%s\t%s\t%s\t%s\t%f\n', exact_file_name{end}, objective_name, sbmlReactionids{k}, 'infeasible', grRateKO(k));
+        % FROG spec: missing value (NaN) is an empty field
+        fprintf(fid, '%s\t%s\t%s\t%s\t\n', model_filename, objective_name, sbmlReactionids{k}, 'infeasible');
     end
 end
 fclose(fid);
