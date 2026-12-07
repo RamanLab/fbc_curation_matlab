@@ -2,6 +2,8 @@
 
 
 # fbc_curation_matlab
+
+[![Paper](https://img.shields.io/badge/bioRxiv-10.1101%2F2024.09.24.614797-2ea44f)](https://doi.org/10.1101/2024.09.24.614797) [![Project page](https://img.shields.io/badge/Project_page-ramanlab.github.io-ee2128)](https://ramanlab.github.io/software/fbc-curation-matlab/)
 fbc_curation_matlab contains MATLAB/COBRA helpers for checking reproducibility of fbc models.
 
 ## Pre-requisites
@@ -83,6 +85,27 @@ See the [files in `fbc_curation/examples/results/`](https://github.com/RamanLab/
 
 ## Possible minor issues and troubleshooting
 * In macos systems, you might encounter some security prompts saying 'The system cannot open GetMD5.mexmaci64 file as the devoluper is unknown'. This can be solved by going into System preferences > Security & Privacy > General tab > allow the GetMD5.mexmaci64 file in 'allow apps downloaded from' section. Now, running the `run_FROG` will generate the output successfully.
+
+## Citation
+
+If you use FROG (MATLAB) in your work, please cite:
+
+> Karthik Raman, Miroslav Kratochvíl, Brett G. Olivier, Matthias König, Pratyay Sengupta, ..., Andreas Dräger, Rahuman S Malik-Sheriff (2024). FROG Analysis Ensures the Reproducibility of Genome Scale Metabolic Models. *bioRxiv*. [doi:10.1101/2024.09.24.614797](https://doi.org/10.1101/2024.09.24.614797)
+
+```bibtex
+@article{Raman2024FROG,
+  author  = {Karthik Raman and Miroslav Kratochvíl and Brett G. Olivier and Matthias König and Pratyay Sengupta and Andreas Dräger and Rahuman S Malik-Sheriff and others},
+  title   = {FROG Analysis Ensures the Reproducibility of Genome Scale Metabolic Models},
+  journal = {bioRxiv},
+  year    = {2024},
+  doi     = {10.1101/2024.09.24.614797}
+}
+```
+
+## Learn more
+
+- **Project page:** [ramanlab.github.io/software/fbc-curation-matlab](https://ramanlab.github.io/software/fbc-curation-matlab/): an overview, how others have used it, and related publications
+- **Lab:** [Computational Systems Biology Lab, IIT Madras](https://ramanlab.github.io/)
 
 ## License
 
